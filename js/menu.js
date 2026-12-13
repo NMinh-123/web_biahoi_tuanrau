@@ -2,7 +2,7 @@
   'use strict';
 
   const SITE = window.SITE;
-  const { Cart, el, currencyFmt, bump } = window.TR;
+  const { el, currencyFmt } = window.TR;
   let firstPaint = true;
   const $ = sel => document.querySelector(sel);
   const body = $('#menuBody');
@@ -30,23 +30,16 @@
   catList.replaceChildren(el('li', {}, el('a', { href: '#main', text: 'Tất cả' })), ...SITE.categories.map(c => el('li', {}, el('a', { href: '#nhom-' + c.id, 'data-cat': c.id, text: c.name }))));
 
   /* ---------- Danh sách món ---------- */
-  function addButton(d) {
-    const qty = Cart.qty(d.id);
-    const btn = el('button', {
-      class: 'add' + (qty ? ' has' : ''), type: 'button',
-      text: qty ? `Đã thêm ${qty}` : 'Thêm',
-      'aria-label': qty ? `${d.name}: đã thêm ${qty}, thêm một nữa` : `Thêm ${d.name} vào bàn`
-    });
-    btn.addEventListener('click', () => Cart.set(d.id, Cart.qty(d.id) + 1));
-    return btn;
-  }
-
-  function card(d) {
+  // Mỗi món một dòng: tên bên trái, giá bên phải. Chỉ món có ảnh chụp thật mới có ảnh nhỏ;
+  // hình vẽ minh hoạ (src 'art') không hiện, để ảnh thật và hình vẽ không đứng lẫn nhau.
+  const photoOf = d => (d.img && d.src !== 'art' ? d.img : null);
+  function row(d) {
+    const photo = photoOf(d);
     const open = el('button', { class: 'card-name', type: 'button', text: d.name, 'aria-haspopup': 'dialog' });
     open.addEventListener('click', () => openDish(d));
-    return el('li', { class: 'card' + (d.img ? ' has-img' : '') + (d.src === 'art' ? ' is-art' : ''), 'data-id': d.id }, [
-      d.img && el('img', { src: d.img, alt: d.name, width: '480', height: '360', loading: 'lazy', decoding: 'async' }),
-      el('div', { class: 'card-main' }, [
+    return el('li', { class: 'dish-row' + (photo ? ' has-photo' : ''), 'data-id': d.id }, [
+      photo && el('img', { class: 'dish-thumb', src: photo, alt: '', width: '96', height: '72', loading: 'lazy', decoding: 'async' }),
+      el('div', { class: 'dish-main' }, [
         el('h3', {}, open),
         (d.hot || d.guess) && el('p', { class: 'tags' }, [
           d.hot && el('span', { class: 'tag tag-hot', text: 'Quán giới thiệu' }),
@@ -54,10 +47,7 @@
         ]),
         d.note && el('p', { class: 'card-note', text: d.note })
       ]),
-      el('div', { class: 'card-foot' }, [
-        el('span', { class: 'card-price' + (typeof d.price === 'number' ? '' : ' ask'), text: priceText(d) }),
-        addButton(d)
-      ])
+      el('span', { class: 'dish-row-price' + (typeof d.price === 'number' ? '' : ' ask'), text: priceText(d) })
     ]);
   }
 
@@ -82,24 +72,10 @@
     }
     body.replaceChildren(...groups.map(g => el('section', { class: 'group', id: 'nhom-' + g.cat.id, 'aria-labelledby': 'h-' + g.cat.id }, [
       el('h2', { id: 'h-' + g.cat.id }, [document.createTextNode(g.cat.name + ' '), el('span', { class: 'group-count', text: String(g.dishes.length) })]),
-      el('ul', { class: 'cards' + (firstPaint ? ' enter' : '') }, g.dishes.map((d, i) => { const li = card(d); li.style.setProperty('--i', i); return li; }))
+      el('ul', { class: 'dish-list' + (firstPaint ? ' enter' : '') }, g.dishes.map((d, i) => { const li = row(d); li.style.setProperty('--i', i); return li; }))
     ])));
     observeGroups();
     firstPaint = false;
-  }
-
-  // Chỉ vẽ lại nút của món vừa đổi, không dựng lại cả danh sách.
-  function refreshButtons() {
-    body.querySelectorAll('.card').forEach(li => {
-      const d = SITE.menu.find(x => x.id === li.dataset.id);
-      const old = li.querySelector('.add');
-      const hadFocus = document.activeElement === old;
-      const fresh = addButton(d);
-      const changed = old.textContent !== fresh.textContent;
-      old.replaceWith(fresh);
-      if (hadFocus) fresh.focus();
-      if (changed) bump(fresh);
-    });
   }
 
   /* ---------- Đánh dấu nhóm đang xem ---------- */
@@ -126,48 +102,23 @@
     body.querySelectorAll('.group').forEach(g => spy.observe(g));
   }
 
-  /* ---------- Thanh giỏ món ---------- */
-  function renderCartBar() {
-    const lines = Cart.lines();
-    const count = Cart.count();
-    $('#cartBar').hidden = !count;
-    document.body.classList.toggle('has-cart', count > 0);
-    if (!count) return;
-    if ($('#cartCount').textContent !== `${count} món`) bump($('#cartCount'));
-    $('#cartCount').textContent = `${count} món`;
-    const priced = lines.filter(l => typeof l.dish.price === 'number');
-    const total = priced.reduce((s, l) => s + l.dish.price * l.qty, 0);
-    const unpriced = lines.length - priced.length;
-    $('#cartTotal').textContent = !priced.length ? 'Giá hỏi tại quán'
-      : `Tạm tính ${priced.some(l => l.dish.priceMax) ? 'từ ' : ''}${currencyFmt.format(total)}` + (unpriced ? `, chưa gồm ${unpriced} món chưa có giá` : '');
-  }
-
   /* ---------- Hộp chi tiết món ---------- */
   const dishDialog = $('#dishDialog');
-  let current = null;
-  let qty = 1;
-  const setQty = n => { qty = Math.max(1, Math.min(99, n)); $('#dishQty').textContent = String(qty); $('#dishMinus').disabled = qty <= 1; };
   function openDish(d) {
-    current = d;
     $('#dishName').textContent = d.name;
-    $('#dishNote').textContent = [d.note, { fb: 'Ảnh từ trang Facebook của quán.', menu: 'Ảnh minh hoạ trong thực đơn in của quán.', art: 'Hình vẽ minh hoạ theo tên món, không phải ảnh món thật.' }[d.src]].filter(Boolean).join(' ');
+    const img = photoOf(d);
+    $('#dishNote').textContent = [d.note, img ? { fb: 'Ảnh từ trang Facebook của quán.', menu: 'Ảnh minh hoạ trong thực đơn in của quán.' }[d.src] : 'Món này chưa có ảnh chụp.'].filter(Boolean).join(' ');
     $('#dishPrice').textContent = priceText(d);
     const photo = $('#dishImg');
-    photo.hidden = !d.img;
-    if (d.img) { photo.src = d.img; photo.alt = d.name; } else photo.removeAttribute('src');
-    setQty(1);
+    photo.hidden = !img;
+    if (img) { photo.src = img; photo.alt = d.name; } else photo.removeAttribute('src');
     dishDialog.showModal();
   }
-  $('#dishMinus').addEventListener('click', () => setQty(qty - 1));
-  $('#dishPlus').addEventListener('click', () => setQty(qty + 1));
-  $('#dishAdd').addEventListener('click', () => { Cart.set(current.id, Cart.qty(current.id) + qty); dishDialog.close(); });
   $('#dishClose').addEventListener('click', () => dishDialog.close());
   dishDialog.addEventListener('click', e => { if (e.target === dishDialog) dishDialog.close(); });
 
   /* ---------- Khởi tạo ---------- */
   search.addEventListener('input', () => { syncUrl(); render(); });
-  Cart.onChange(() => { refreshButtons(); renderCartBar(); });
   render();
-  renderCartBar();
   if (location.hash) { const target = document.getElementById(location.hash.slice(1)); if (target) target.scrollIntoView(); }
 })();

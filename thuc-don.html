@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Thực đơn — Bia Hơi Tuấn Râu</title>
   <meta name="theme-color" content="#ffffff">
-  <meta name="description" content="Thực đơn Bia Hơi Tuấn Râu, 79 Ngọc Hồi, Yên Sở, Hoàng Mai, Hà Nội. Chọn món đặt trước và giữ bàn.">
+  <meta name="description" content="Thực đơn Bia Hơi Tuấn Râu, 79 Ngọc Hồi, Yên Sở, Hoàng Mai, Hà Nội. Xem món và giá, gọi 0946 129 189 để đặt bàn.">
   <link rel="icon" type="image/png" href="images/quan/logo-tr.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -22,12 +22,14 @@
       <a class="brand" href="index.html" translate="no"><img src="images/quan/logo-tr.png" alt="" width="40" height="40">Tuấn Râu</a>
       <nav class="nav" aria-label="Điều hướng chính">
         <a href="thuc-don.html" aria-current="page">Thực đơn</a>
-        <a href="index.html#mon-noi-bat">Món nổi bật</a>
-        <a href="index.html#cho-ngoi">Chỗ ngồi</a>
+        <a href="index.html#khong-gian">Không gian</a>
+        <a href="index.html#dat-ban">Đặt bàn</a>
         <a href="index.html#tim-quan">Tìm quán</a>
       </nav>
-      <a class="call" data-tel href="tel:0946129189"><span class="call-label">Gọi quán</span> <span data-hotline>0946&nbsp;129&nbsp;189</span></a>
-      <button class="btn btn-red top-book" type="button" data-open-booking>Giữ bàn</button>
+      <div class="top-contact">
+        <a class="hotline" data-tel href="tel:0946129189"><span class="hotline-label">HOTLINE</span><strong data-hotline>0946&nbsp;129&nbsp;189</strong></a>
+        <a class="btn btn-line top-call" data-tel href="tel:0946129189">Gọi đặt bàn</a>
+      </div>
     </div>
   </header>
 
@@ -36,7 +38,7 @@
       <div class="wrap menu-head-grid">
         <div>
           <h1 class="page-title" id="td-h"><span class="line"><span>Thực đơn</span></span></h1>
-          <p class="menu-head-note" id="sampleNote" hidden>Giá theo thực đơn in của quán, tháng 10/2026. Món có nhãn “tên tạm” chưa có trong thực đơn in. Hình vẽ là hình minh hoạ theo tên món; bấm vào tên món để xem nguồn ảnh.</p>
+          <p class="menu-head-note" id="sampleNote" hidden>Giá theo thực đơn in của quán, tháng 10/2026. Món có nhãn “Tên tạm” chưa được quán xác nhận tên. Bấm tên món để xem ảnh (nếu có).</p>
         </div>
         <div class="search">
           <label for="q">Tìm món</label>
@@ -52,13 +54,6 @@
     <div class="wrap menu-body" id="menuBody" aria-live="polite"></div>
   </main>
 
-  <div class="cartbar" id="cartBar" hidden>
-    <div class="wrap cartbar-row">
-      <p class="cartbar-sum"><strong id="cartCount"></strong> <span id="cartTotal"></span></p>
-      <button class="btn btn-red" type="button" data-open-booking>Giữ bàn kèm món</button>
-    </div>
-  </div>
-
   <dialog class="sheet" id="dishDialog" aria-labelledby="dishName">
     <header class="sheet-head">
       <h2 id="dishName"></h2>
@@ -68,18 +63,7 @@
       <img class="dish-photo" id="dishImg" alt="" width="960" height="720" hidden>
       <p id="dishNote"></p>
       <p class="dish-price" id="dishPrice"></p>
-      <div class="qty-row">
-        <span id="dishQtyLabel">Số lượng</span>
-        <div class="stepper" role="group" aria-labelledby="dishQtyLabel">
-          <button type="button" id="dishMinus" aria-label="Bớt một">−</button>
-          <output id="dishQty" aria-live="polite">1</output>
-          <button type="button" id="dishPlus" aria-label="Thêm một">+</button>
-        </div>
-      </div>
     </div>
-    <footer class="sheet-foot">
-      <button type="button" class="btn btn-red" id="dishAdd">Thêm vào bàn</button>
-    </footer>
   </dialog>
 
 
@@ -90,12 +74,13 @@
         <p data-address>79 Ngọc Hồi, Yên Sở, Hoàng Mai, Hà Nội</p>
         <p data-hours>Luôn mở cửa</p>
       </div>
-      <nav aria-label="Các trang">
+      <nav aria-label="Các mục của trang">
         <p class="foot-title">Xem</p>
         <ul>
           <li><a href="thuc-don.html">Thực đơn</a></li>
+          <li><a href="index.html#khong-gian">Không gian quán</a></li>
           <li><a href="index.html#mon-noi-bat">Món nổi bật</a></li>
-          <li><a href="index.html#cho-ngoi">Chỗ ngồi</a></li>
+          <li><a href="index.html#dat-ban">Cách đặt bàn</a></li>
           <li><a href="index.html#tim-quan">Tìm quán</a></li>
         </ul>
       </nav>
@@ -103,85 +88,25 @@
         <p class="foot-title">Liên hệ</p>
         <ul>
           <li><a data-tel href="tel:0946129189">Gọi <span data-hotline>0946&nbsp;129&nbsp;189</span></a></li>
-          <li><a data-messenger href="#" target="_blank" rel="noopener">Nhắn Messenger</a></li>
-          <li><a data-facebook href="#" target="_blank" rel="noopener">Trang Facebook</a></li>
+          <li><a data-messenger href="https://m.me/61588925460725" target="_blank" rel="noopener">Nhắn Messenger</a></li>
+          <li><a data-facebook href="https://www.facebook.com/profile.php?id=61588925460725" target="_blank" rel="noopener">Trang Facebook</a></li>
+          <li><a data-map href="https://www.google.com/maps/search/?api=1&amp;query=Bia%20H%C6%A1i%20Tu%E1%BA%A5n%20R%C3%A2u%2C%2079%20Ng%E1%BB%8Dc%20H%E1%BB%93i%2C%20Y%C3%AAn%20S%E1%BB%9F%2C%20Ho%C3%A0ng%20Mai%2C%20H%C3%A0%20N%E1%BB%99i" target="_blank" rel="noopener">Mở Google Maps</a></li>
         </ul>
       </div>
     </div>
-    <p class="wrap foot-legal">Đã uống rượu bia thì không lái xe.</p>
+    <div class="wrap foot-bottom">
+      <p>Đã uống rượu bia thì không lái xe.</p>
+      <p>© <span data-year>2026</span> <span translate="no">Bia Hơi Tuấn Râu</span></p>
+    </div>
   </footer>
 
   <nav class="tabbar" aria-label="Thao tác nhanh">
     <a href="thuc-don.html" aria-current="page">Thực đơn</a>
-    <button type="button" class="tab-main" data-open-booking>Giữ bàn</button>
-    <a data-tel href="tel:0946129189">Gọi quán</a>
+    <a class="tab-main" data-tel href="tel:0946129189">Gọi đặt bàn</a>
+    <a data-messenger href="#" target="_blank" rel="noopener">Nhắn tin</a>
     <a data-map href="#" target="_blank" rel="noopener">Chỉ đường</a>
   </nav>
 
-  <dialog class="sheet" id="bookingDialog" aria-labelledby="bookingTitle">
-    <form id="bookingForm" novalidate>
-      <header class="sheet-head">
-        <h2 id="bookingTitle">Giữ bàn</h2>
-        <button type="button" class="x" id="bookingClose" aria-label="Đóng">×</button>
-      </header>
-
-      <div class="sheet-body" id="bookingFields">
-        <div class="row">
-          <div class="field">
-            <label for="bkDate">Ngày đến</label>
-            <input type="date" id="bkDate" name="date" autocomplete="off" required>
-            <p class="err" id="bkDateErr" hidden></p>
-          </div>
-          <div class="field">
-            <label for="bkTime">Giờ đến</label>
-            <input type="time" id="bkTime" name="time" autocomplete="off" value="19:00" step="900" required>
-            <p class="err" id="bkTimeErr" hidden></p>
-          </div>
-        </div>
-        <div class="field">
-          <label for="bkGuests">Số khách</label>
-          <input type="number" id="bkGuests" name="guests" autocomplete="off" inputmode="numeric" min="1" max="100" value="4" required>
-          <p class="err" id="bkGuestsErr" hidden></p>
-        </div>
-        <div class="row">
-          <div class="field">
-            <label for="bkName">Họ tên</label>
-            <input type="text" id="bkName" name="name" autocomplete="name" maxlength="60" required>
-            <p class="err" id="bkNameErr" hidden></p>
-          </div>
-          <div class="field">
-            <label for="bkPhone">Số điện thoại</label>
-            <input type="tel" id="bkPhone" name="phone" autocomplete="tel" inputmode="tel" placeholder="0912 345 678…" required>
-            <p class="err" id="bkPhoneErr" hidden></p>
-          </div>
-        </div>
-        <div class="cart-lines" id="bkCart" hidden>
-          <p class="cart-title">Món đặt trước</p>
-          <ul id="bkCartList"></ul>
-        </div>
-        <div class="field">
-          <label for="bkNote">Ghi chú <span class="opt">(không bắt buộc)</span></label>
-          <textarea id="bkNote" name="note" autocomplete="off" rows="2" maxlength="200" placeholder="Ví dụ: đặt trước một con cá quả nướng…"></textarea>
-        </div>
-      </div>
-
-      <div class="sheet-body" id="bookingDone" hidden>
-        <p class="done-lead">Gửi nội dung này cho quán để chốt bàn. Trang chưa tự gửi được, quán nhận bàn qua điện thoại và Messenger.</p>
-        <pre class="ticket" id="bkTicket" tabindex="0"></pre>
-        <div class="actions">
-          <a class="btn btn-red" data-tel href="tel:0946129189">Gọi <span data-hotline>0946&nbsp;129&nbsp;189</span></a>
-          <a class="btn btn-line" data-messenger href="#" target="_blank" rel="noopener">Nhắn Messenger</a>
-          <button type="button" class="btn btn-line" id="bkCopy">Chép nội dung</button>
-        </div>
-        <p class="copied" id="bkCopied" role="status" aria-live="polite"></p>
-      </div>
-
-      <footer class="sheet-foot">
-        <button type="button" class="btn btn-line" id="bookingBack" hidden>Sửa lại</button>
-        <button type="submit" class="btn btn-red" id="bookingSubmit">Soạn tin giữ bàn</button>
-      </footer>
-    </form>
-  </dialog>
 
   <script src="js/data.js"></script>
   <script src="js/app.js"></script>

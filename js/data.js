@@ -2,6 +2,8 @@
 // Những gì trang chưa công bố (thực đơn đầy đủ, giá) được để trống, không tự điền.
 window.SITE = {
   name: 'Bia Hơi Tuấn Râu',
+  slogan: 'Mồi ngon – Nhậu chất – Giá cực mềm',
+  hallSeats: 120,
   address: '79 Ngọc Hồi, Yên Sở, Hoàng Mai, Hà Nội',
   hours: 'Luôn mở cửa',
   hotline: '0946 129 189',
@@ -209,6 +211,7 @@ window.SITE = {
 // thực đơn in của quán, 'art' là hình vẽ minh hoạ do người dựng trang tạo theo tên món (không phải ảnh món thật).
 (function () {
   const MENU_PHOTOS = ["be-xao-sa-ot-7", "bo-cuon-cai-7", "ca-chep-om-dua-14", "ca-chep-om-dua-15", "ca-qua-nuong-moi-16", "ca-qua-nuong-moi-17", "canh-cai-thit-21", "chan-ga-nuong-10", "com-rang-thap-cam-21", "ech-om-chuoi-dau-8", "ga-hap-la-chanh-10", "ga-quay-thao-moc-20", "ga-rang-gung-10", "goi-rau-ma-bo-2", "lau-ga-nam-18", "lau-rieu-cua-bap-bo-nho-18", "lau-rieu-cua-bap-bo-to-18", "mi-xao-bo-rau-cai-21", "muc-kho-nuong-3", "ngo-chien-1", "ngon-su-xao-luoc-4", "nom-hoa-chuoi-tai-lon-2", "nom-sua-xoai-xanh-2", "salad-ca-chua-dua-chuot-2", "suon-nuong-20", "vit-om-sau-11"];
+  MENU_PHOTOS.push('dau-ran-1', 'bo-xao-mang-truc-7', 'lau-bo-nhung-me-18', 'muc-trung-19');
   window.SITE.menu.forEach(d => {
     if (d.img) d.src = 'fb';
     else if (MENU_PHOTOS.includes(d.id)) { d.img = 'images/mon/' + d.id + '.jpg'; d.src = 'menu'; }

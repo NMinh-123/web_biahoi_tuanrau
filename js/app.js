@@ -5,8 +5,9 @@
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
   const currencyFmt = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 0 });
-  const dateFmt = new Intl.DateTimeFormat('vi-VN', { weekday: 'long', day: 'numeric', month: 'numeric', year: 'numeric' });
   const NBSP = ' ';
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  const canObserve = 'IntersectionObserver' in window;
 
   // Mọi chuỗi dữ liệu đều được chèn dưới dạng văn bản, không qua innerHTML.
   function el(tag, props = {}, children = []) {
@@ -21,34 +22,14 @@
     return node;
   }
 
-  /* ---------- Giỏ món đặt trước (dùng chung cho mọi trang) ---------- */
-  const CART_KEY = 'tr_cart';
-  const cartListeners = [];
-  const Cart = {
-    items: (() => {
-      try {
-        const raw = JSON.parse(localStorage.getItem(CART_KEY)) || {};
-        const known = new Set((SITE.menu || []).map(d => d.id));
-        return Object.fromEntries(Object.entries(raw).filter(([id, q]) => known.has(id) && Number.isInteger(q) && q > 0 && q <= 99));
-      } catch { return {}; }
-    })(),
-    qty(id) { return this.items[id] || 0; },
-    set(id, qty) {
-      const q = Math.max(0, Math.min(99, Math.round(qty)));
-      if (q) this.items[id] = q; else delete this.items[id];
-      try { localStorage.setItem(CART_KEY, JSON.stringify(this.items)); } catch { /* trình duyệt chặn lưu trữ */ }
-      cartListeners.forEach(fn => fn());
-    },
-    lines() { return Object.entries(this.items).map(([id, qty]) => ({ dish: SITE.menu.find(d => d.id === id), qty })).filter(l => l.dish); },
-    count() { return Object.values(this.items).reduce((s, q) => s + q, 0); },
-    onChange(fn) { cartListeners.push(fn); }
-  };
-  window.TR = { Cart, el, currencyFmt, bump: n => bump(n), openBooking: () => openBooking() };
+  window.TR = { el, currencyFmt };
+  // Bản cũ của trang có giỏ món lưu trong trình duyệt; xoá đi vì trang không còn nhận đặt món.
+  try { localStorage.removeItem('tr_cart'); } catch { /* trình duyệt chặn lưu trữ */ }
 
   /* ---------- Mở trang: chữ tiêu đề chạy vào từng ký tự ---------- */
   // Tách mỗi dòng tiêu đề thành các ký tự để CSS cho chúng trồi lên lần lượt.
   // Trình đọc màn hình vẫn đọc nguyên câu qua aria-label; khi giảm chuyển động thì không tách.
-  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  if (!motion.matches) {
     let index = 0;
     $$('h1 .line > span').forEach(line => {
       const text = line.textContent.normalize('NFC');
@@ -56,25 +37,12 @@
       if (!heading.hasAttribute('aria-label')) heading.setAttribute('aria-label', $$('.line > span', heading).map(n => n.textContent.trim()).join(' '));
       line.classList.add('split');
       line.replaceChildren(...Array.from(text).map(ch => {
-        const span = el('span', { class: ch === ' ' ? 'char space' : 'char', 'aria-hidden': 'true', text: ch === ' ' ? '\u00a0' : ch });
+        const span = el('span', { class: ch === ' ' ? 'char char-space' : 'char', 'aria-hidden': 'true', text: ch === ' ' ? '\u00a0' : ch });
         span.style.setProperty('--c', index++);
         return span;
       }));
     });
     document.documentElement.style.setProperty('--chars', index);
-  }
-
-  /* ---------- Hiện dần khi cuộn tới (mỗi phần tử một lần) ---------- */
-  const seen = new IntersectionObserver(entries => {
-    entries.forEach(en => { if (en.isIntersecting) { en.target.classList.add('in'); seen.unobserve(en.target); } });
-  }, { rootMargin: '0px 0px -12% 0px', threshold: 0.15 });
-  $$('.reveal, .stagger').forEach(n => seen.observe(n));
-
-  // Nảy nhẹ một phần tử để báo giá trị vừa đổi; bỏ qua khi người dùng giảm chuyển động.
-  const calm = matchMedia('(prefers-reduced-motion: reduce)');
-  function bump(node) {
-    if (!node || calm.matches || !node.animate) return;
-    node.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.12)' }, { transform: 'scale(1)' }], { duration: 220, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
   }
 
   /* ---------- Thông tin quán ---------- */
@@ -83,128 +51,246 @@
   $$('[data-tel]').forEach(n => { n.href = telHref; });
   $$('[data-address]').forEach(n => { n.textContent = SITE.address; });
   $$('[data-hours]').forEach(n => { n.textContent = SITE.hours; });
+  $$('[data-year]').forEach(n => { n.textContent = String(new Date().getFullYear()); });
   $$('[data-messenger]').forEach(n => { n.href = SITE.messenger; });
   $$('[data-facebook]').forEach(n => { n.href = SITE.facebook; });
+  $$('[data-slogan]').forEach(n => n.replaceChildren(...SITE.slogan.split(' – ').map(text => el('span', { text }))));
   const mapHref = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(`${SITE.name}, ${SITE.address}`);
   $$('#mapLink, [data-map]').forEach(n => { n.href = mapHref; });
+  // Bản đồ nhúng chỉ để xem; bấm vào là mở Google Maps (lớp liên kết phủ lên trên).
+  if ($('#mapFrame')) $('#mapFrame').src = 'https://maps.google.com/maps?q=' + encodeURIComponent(SITE.address) + '&z=16&output=embed';
 
   /* ---------- Trang chủ: chỗ ngồi và món nổi bật ---------- */
   if ($('#roomList')) $('#roomList').replaceChildren(...(SITE.spaces || []).map(t => el('li', { text: t })));
-  if ($('#featuredList')) $('#featuredList').replaceChildren(...SITE.menu.filter(d => d.hot).map(d => el('li', { class: 'card' },
-    el('a', { class: 'card-link', href: 'thuc-don.html#nhom-' + d.cat }, [
-      el('img', { src: d.img, alt: '', width: '480', height: '360', loading: 'lazy', decoding: 'async' }),
-      el('div', { class: 'card-main' }, [el('h3', { text: d.name }), d.note && el('p', { class: 'card-note', text: d.note })])
-    ]))));
-
-  /* ---------- Giữ bàn ---------- */
-  const dialog = $('#bookingDialog');
-  const form = $('#bookingForm');
-  const fields = $('#bookingFields');
-  const done = $('#bookingDone');
-  const submitBtn = $('#bookingSubmit');
-  const backBtn = $('#bookingBack');
-  const copied = $('#bkCopied');
-  const f = { date: $('#bkDate'), time: $('#bkTime'), guests: $('#bkGuests'), name: $('#bkName'), phone: $('#bkPhone'), note: $('#bkNote') };
-  const isoDate = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  let ticketText = '';
-
-  function showStep(step) {
-    const editing = step === 'edit';
-    fields.hidden = !editing;
-    done.hidden = editing;
-    submitBtn.hidden = !editing;
-    backBtn.hidden = editing;
-    copied.textContent = '';
+  const featured = $('#featuredList');
+  if (featured) {
+    const dishes = SITE.menu.filter(d => d.hot);
+    $('#mon-noi-bat').hidden = !dishes.length;
+    const num = new Intl.NumberFormat('vi-VN');
+    const priceText = d => (typeof d.price !== 'number' ? 'Hỏi giá tại quán' : d.priceMax ? `${num.format(d.price)} – ${num.format(d.priceMax)}\u00a0₫` : currencyFmt.format(d.price));
+    featured.replaceChildren(...dishes.map(d => el('li', { class: 'feature-card' },
+      el('a', { class: 'feature-link', href: 'thuc-don.html#nhom-' + d.cat }, [
+        el('div', { class: 'feature-image' }, el('img', { src: d.img, alt: '', width: '640', height: '480', loading: 'lazy', decoding: 'async' })),
+        el('div', { class: 'feature-copy' }, [el('h3', { text: d.name }), el('p', { class: 'feature-price', text: priceText(d) })])
+      ]))));
+    if (dishes.length) setupCarousel(featured);
   }
 
-  function openBooking() {
-    const today = new Date();
-    const max = new Date(); max.setDate(max.getDate() + 60);
-    f.date.min = isoDate(today);
-    f.date.max = isoDate(max);
-    if (!f.date.value || f.date.value < f.date.min) f.date.value = f.date.min;
-    showStep('edit');
-    renderCartLines();
-    if (!dialog.open) dialog.showModal();
+  const ticker = $('#dishTicker');
+  if (ticker) {
+    const days = { 3: 'thứ Tư', 5: 'thứ Sáu' };
+    const labels = SITE.menu.filter(d => d.hot && days[d.day]).map(d => `${d.name} ${days[d.day]}`);
+    labels.push('Bia hơi rót tại quán');
+    const group = el('div', { class: 'marquee-group' }, labels.flatMap(text => [
+      el('span', { text: text.toLocaleUpperCase('vi-VN') }), el('span', { text: '★', 'aria-hidden': 'true' })
+    ]));
+    const copy = group.cloneNode(true);
+    copy.setAttribute('aria-hidden', 'true');
+    ticker.replaceChildren(group, copy);
   }
 
-  // Danh sách món đặt trước trong hộp giữ bàn, chỉnh số lượng tại chỗ.
-  function stepper(dish, qty) {
-    return el('div', { class: 'stepper' }, [
-      Object.assign(el('button', { type: 'button', text: '−', 'aria-label': `Bớt một ${dish.name}` }), { onclick: () => Cart.set(dish.id, qty - 1) }),
-      el('output', { text: String(qty), 'aria-label': `Số lượng ${dish.name}` }),
-      Object.assign(el('button', { type: 'button', text: '+', 'aria-label': `Thêm một ${dish.name}` }), { onclick: () => Cart.set(dish.id, qty + 1) })
-    ]);
-  }
-  function renderCartLines() {
-    const box = $('#bkCart');
-    if (!box) return;
-    const lines = Cart.lines();
-    box.hidden = !lines.length;
-    $('#bkCartList').replaceChildren(...lines.map(({ dish, qty }) => el('li', {}, [el('span', { text: dish.name }), stepper(dish, qty)])));
-  }
-  Cart.onChange(renderCartLines);
-
-  function setError(input, message) {
-    const box = $('#' + input.id + 'Err');
-    box.textContent = message || '';
-    box.hidden = !message;
-    if (message) { input.setAttribute('aria-invalid', 'true'); input.setAttribute('aria-describedby', box.id); }
-    else { input.removeAttribute('aria-invalid'); input.removeAttribute('aria-describedby'); }
-    return !message;
+  /* ---------- Hiện dần khi vào màn hình ---------- */
+  const revealNodes = $$('.reveal, .stagger, .scroll-title');
+  if (canObserve) {
+    const seen = new IntersectionObserver(entries => {
+      entries.forEach(en => {
+        if (!en.isIntersecting) return;
+        en.target.classList.add('in');
+        seen.unobserve(en.target);
+      });
+    }, { threshold: 0.08 });
+    revealNodes.forEach(n => seen.observe(n));
+  } else {
+    revealNodes.forEach(n => n.classList.add('in'));
   }
 
-  function validate() {
-    const guests = Number(f.guests.value);
-    const phone = f.phone.value.replace(/[\s.\-]/g, '');
-    const checks = [
-      [f.date, !f.date.value || f.date.value < f.date.min || f.date.value > f.date.max ? 'Chọn một ngày trong 60 ngày tới.' : ''],
-      [f.time, !f.time.value ? 'Chọn giờ đến.' : ''],
-      [f.guests, !Number.isInteger(guests) || guests < 1 || guests > 100 ? 'Nhập số khách từ 1 đến 100.' : ''],
-      [f.name, f.name.value.trim().length < 2 ? 'Nhập họ tên để quán gọi lại.' : ''],
-      [f.phone, !/^(0|\+84)\d{9}$/.test(phone) ? 'Nhập số 10 chữ số, ví dụ 0912 345 678.' : '']
-    ];
-    let first = null;
-    for (const [input, message] of checks) if (!setError(input, message) && !first) first = input;
-    if (first) first.focus();
-    return !first;
-  }
-
-  form.addEventListener('submit', e => {
-    e.preventDefault();
-    if (!validate()) return;
-    const [y, m, d] = f.date.value.split('-').map(Number);
-    const lines = [
-      `Giữ bàn tại ${SITE.name}`,
-      `Thời gian: ${f.time.value}, ${dateFmt.format(new Date(y, m - 1, d))}`,
-      `Số khách: ${Number(f.guests.value)}`,
-      `Người đặt: ${f.name.value.trim()}, ${f.phone.value.trim()}`
-    ];
-    const ordered = Cart.lines();
-    const catOf = d => (SITE.categories.find(c => c.id === d.cat) || {}).name || '';
-    const label = d => (SITE.menu.filter(x => x.name === d.name).length > 1 ? `${d.name} (${catOf(d).toLowerCase()})` : d.name);
-    if (ordered.length) lines.push('Món đặt trước:', ...ordered.map(({ dish, qty }) => `  ${qty} × ${label(dish)}`));
-    if (f.note.value.trim()) lines.push(`Ghi chú: ${f.note.value.trim()}`);
-    ticketText = lines.join('\n');
-    $('#bkTicket').textContent = ticketText;
-    showStep('done');
-    $('#bkTicket').focus();
-  });
-
-  $('#bkCopy').addEventListener('click', async () => {
-    try {
-      await navigator.clipboard.writeText(ticketText);
-      copied.textContent = 'Đã chép. Dán vào Messenger hoặc tin nhắn gửi quán.';
-    } catch {
-      copied.textContent = 'Trình duyệt không cho chép tự động. Bôi đen nội dung ở trên rồi chép tay.';
+  /* ---------- Cuộn trang: gom mọi cập nhật vào một khung hình ---------- */
+  const top = $('.top');
+  const backTop = $('.back-top');
+  const parallaxNodes = $$('[data-parallax]');
+  const visibleParallax = new Set();
+  const shifts = new WeakMap();
+  let scrollFrame = 0;
+  if (backTop) backTop.hidden = false;
+  function updateScroll() {
+    scrollFrame = 0;
+    if (top) top.classList.toggle('is-scrolled', window.scrollY > 40);
+    if (backTop) {
+      const show = window.scrollY > window.innerHeight;
+      backTop.classList.toggle('is-visible', show);
+      backTop.tabIndex = show ? 0 : -1;
+      backTop.setAttribute('aria-hidden', String(!show));
     }
+    if (motion.matches) return;
+    const positions = Array.from(visibleParallax, node => {
+      const rect = node.getBoundingClientRect();
+      const baseTop = rect.top - (shifts.get(node) || 0);
+      const shift = Math.max(-90, Math.min(90, (window.innerHeight / 2 - baseTop - rect.height / 2) * Number(node.dataset.parallax)));
+      return { node, shift };
+    });
+    positions.forEach(({ node, shift }) => {
+      node.style.transform = `translate3d(0, ${shift.toFixed(2)}px, 0)`;
+      shifts.set(node, shift);
+    });
+  }
+  function queueScroll() {
+    if (!scrollFrame) scrollFrame = requestAnimationFrame(updateScroll);
+  }
+  if (canObserve) {
+    const visibility = new IntersectionObserver(entries => {
+      entries.forEach(en => {
+        if (en.isIntersecting) visibleParallax.add(en.target);
+        else visibleParallax.delete(en.target);
+      });
+      queueScroll();
+    });
+    parallaxNodes.forEach(node => visibility.observe(node));
+  }
+  if (top || backTop || parallaxNodes.length) {
+    window.addEventListener('scroll', queueScroll, { passive: true });
+    window.addEventListener('resize', queueScroll, { passive: true });
+    queueScroll();
+  }
+  if (backTop) backTop.addEventListener('click', event => {
+    event.preventDefault();
+    const main = $('#main');
+    main.setAttribute('tabindex', '-1');
+    main.focus({ preventScroll: true });
+    window.scrollTo({ top: 0, behavior: motion.matches ? 'instant' : 'smooth' });
+  });
+  motion.addEventListener('change', () => {
+    parallaxNodes.forEach(node => { node.style.removeProperty('transform'); shifts.set(node, 0); });
+    queueScroll();
   });
 
-  Object.values(f).forEach(input => input.addEventListener('input', () => {
-    if (input.hasAttribute('aria-invalid')) setError(input, '');
-  }));
-  backBtn.addEventListener('click', () => { showStep('edit'); f.date.focus(); });
-  $('#bookingClose').addEventListener('click', () => dialog.close());
-  dialog.addEventListener('click', e => { if (e.target === dialog) dialog.close(); });
-  $$('[data-open-booking]').forEach(b => b.addEventListener('click', openBooking));
+  /* ---------- Số liệu: giá trị cuối luôn có tên truy cập ổn định ---------- */
+  $$('[data-count]').forEach(node => {
+    const target = node.dataset.count === 'menu' ? SITE.menu.length : SITE.hallSeats;
+    const unit = node.dataset.count === 'menu' ? ' món' : ' chỗ';
+    const number = el('span', { class: 'count-number', text: String(target) });
+    const visual = el('span', { 'aria-hidden': 'true' }, [number, document.createTextNode(unit)]);
+    node.replaceChildren(el('span', { class: 'sr-only', text: target + unit }), visual);
+    let frame = 0;
+    let done = false;
+    let observer;
+    const finish = () => {
+      done = true;
+      cancelAnimationFrame(frame);
+      number.textContent = String(target);
+      if (observer) observer.disconnect();
+    };
+    const start = () => {
+      if (done) return;
+      if (motion.matches) { finish(); return; }
+      done = true;
+      const started = performance.now();
+      function tick(now) {
+        const progress = Math.min(1, (now - started) / 1200);
+        number.textContent = String(Math.round(target * (1 - Math.pow(1 - progress, 3))));
+        if (progress < 1) frame = requestAnimationFrame(tick);
+      }
+      number.textContent = '0';
+      frame = requestAnimationFrame(tick);
+    };
+    if (canObserve && !motion.matches) {
+      observer = new IntersectionObserver(entries => {
+        if (entries.some(en => en.isIntersecting)) { start(); observer.disconnect(); }
+      }, { threshold: 0.5 });
+      observer.observe(node);
+    } else finish();
+    motion.addEventListener('change', () => { if (motion.matches) finish(); });
+  });
+
+  /* ---------- Dãy món: cuộn thật, chấm theo các vị trí có thể tới ---------- */
+  function setupCarousel(track) {
+    const controls = $('#featuredControls');
+    const dots = $('#featuredDots');
+    const toggle = $('#featuredToggle');
+    const region = $('#mon-noi-bat');
+    let stops = [];
+    let current = 0;
+    let timer = 0;
+    let frame = 0;
+    let visible = false;
+    let hovering = false;
+    let touched = false;
+    let paused = false;
+    let needsMeasure = true;
+    const behavior = () => motion.matches ? 'instant' : 'smooth';
+
+    function schedule() {
+      clearTimeout(timer);
+      if (!visible || hovering || touched || paused || motion.matches || document.hidden || region.contains(document.activeElement) || stops.length < 2) return;
+      timer = window.setTimeout(() => go(current === stops.length - 1 ? 0 : current + 1), 5000);
+    }
+    function go(index) {
+      track.scrollTo({ left: stops[Math.max(0, Math.min(stops.length - 1, index))] || 0, behavior: behavior() });
+      schedule();
+    }
+    function syncPlayback() {
+      const stopped = paused || touched;
+      toggle.textContent = stopped ? 'Tiếp tục' : 'Tạm dừng';
+      toggle.setAttribute('aria-label', stopped ? 'Tiếp tục tự trượt' : 'Tạm dừng tự trượt');
+      toggle.setAttribute('aria-pressed', String(stopped));
+      schedule();
+    }
+    function pauseForTouch() { touched = true; syncPlayback(); }
+    function updateDots() {
+      frame = 0;
+      if (needsMeasure) {
+        const max = Math.max(0, track.scrollWidth - track.clientWidth);
+        const left = track.getBoundingClientRect().left;
+        stops = Array.from(track.children).map(card => Math.max(0, Math.min(max, Math.round(card.getBoundingClientRect().left - left + track.scrollLeft))));
+        stops = stops.filter((pos, i) => !i || pos - stops[i - 1] > 2);
+        dots.replaceChildren(...stops.map((pos, i) => {
+          const dot = el('button', { type: 'button', class: 'carousel-dot', 'aria-label': `Trang món ${i + 1}`, 'aria-controls': track.id });
+          dot.addEventListener('click', () => go(i));
+          return dot;
+        }));
+        controls.hidden = stops.length < 2;
+        needsMeasure = false;
+      }
+      current = stops.reduce((best, pos, i) => Math.abs(pos - track.scrollLeft) < Math.abs(stops[best] - track.scrollLeft) ? i : best, 0);
+      Array.from(dots.children).forEach((dot, i) => {
+        if (i === current) dot.setAttribute('aria-current', 'true');
+        else dot.removeAttribute('aria-current');
+      });
+      schedule();
+    }
+    function queueDots() { if (!frame) frame = requestAnimationFrame(updateDots); }
+    $('#featuredPrev').addEventListener('click', () => go(current === 0 ? stops.length - 1 : current - 1));
+    $('#featuredNext').addEventListener('click', () => go(current === stops.length - 1 ? 0 : current + 1));
+    toggle.addEventListener('click', () => {
+      paused = !(paused || touched);
+      touched = false;
+      syncPlayback();
+    });
+    track.addEventListener('scroll', queueDots, { passive: true });
+    track.addEventListener('keydown', event => {
+      if (event.target !== track || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+      event.preventDefault();
+      go(event.key === 'Home' ? 0 : event.key === 'End' ? stops.length - 1 : current + (event.key === 'ArrowRight' ? 1 : -1));
+    });
+    region.addEventListener('pointerenter', event => { if (event.pointerType === 'mouse') { hovering = true; schedule(); } });
+    region.addEventListener('pointerleave', () => { hovering = false; schedule(); });
+    track.addEventListener('pointerdown', event => { if (event.pointerType !== 'mouse') pauseForTouch(); }, { passive: true });
+    track.addEventListener('touchstart', pauseForTouch, { passive: true });
+    region.addEventListener('focusin', schedule);
+    region.addEventListener('focusout', () => requestAnimationFrame(schedule));
+    document.addEventListener('visibilitychange', schedule);
+    motion.addEventListener('change', () => { toggle.hidden = motion.matches; schedule(); });
+    toggle.hidden = motion.matches;
+    if (canObserve) {
+      const observer = new IntersectionObserver(entries => {
+        visible = entries.some(en => en.isIntersecting);
+        schedule();
+      }, { threshold: 0.2 });
+      observer.observe(track);
+    }
+    function resize() { needsMeasure = true; queueDots(); }
+    if ('ResizeObserver' in window) new ResizeObserver(resize).observe(track);
+    else window.addEventListener('resize', resize, { passive: true });
+    if (document.fonts) document.fonts.ready.then(resize);
+    queueDots();
+  }
 })();
