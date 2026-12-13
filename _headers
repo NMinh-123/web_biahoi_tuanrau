@@ -1,0 +1,17 @@
+# Cloudflare Pages: header cho mọi trang và thời gian lưu đệm.
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: SAMEORIGIN
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+
+# Ảnh ít đổi: lưu đệm 7 ngày.
+/images/*
+  Cache-Control: public, max-age=604800
+
+# CSS/JS không có mã phiên bản trong tên file: lưu ngắn để bản mới tới khách nhanh.
+/css/*
+  Cache-Control: public, max-age=3600, must-revalidate
+
+/js/*
+  Cache-Control: public, max-age=3600, must-revalidate
